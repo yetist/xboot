@@ -4,11 +4,18 @@ ENTRY(_start)
 
 STACK_SIZE = 0x100000 * 4;
 
+/*
+ * QEMU LoongArch virt 的内存布局：
+ *   0x00000000 - 0x0fffffff  低 256MB (loongarch.lowram)
+ *   0x80000000 - 0x8fffffff  高 256MB (loongarch.highram, -m 512M)
+ * 高地址窗口是 RAM 的别名，镜像由 QEMU 按 ELF 的物理地址装载到
+ * 0x80000000。这里把 dma/heap 都放在 1GB 以内，保证 -m 512M 也能启动。
+ */
 MEMORY
 {
-	ram  : org = 0x80000000, len = 128M
-	dma  : org = 0x88000000, len = 128M
-	heap : org = 0x90000000, len = 256M
+	ram  : org = 0x80000000, len = 32M
+	dma  : org = 0x82000000, len = 16M
+	heap : org = 0x83000000, len = 208M
 }
 
 SECTIONS

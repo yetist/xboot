@@ -23,8 +23,25 @@ extern "C" {
 #define LOONGARCH_CSR_EENTRY  0xc
 #define LOONGARCH_CSR_CPUID   0x20    /* 龙芯物理核心号寄存器 (0, 1, 2, 3...) */
 #define LOONGARCH_CSR_SAVE0   0x30
+#define LOONGARCH_CSR_TID     0x40
+#define LOONGARCH_CSR_TCFG    0x41    /* 定时器配置寄存器 */
+#define LOONGARCH_CSR_TVAL    0x42    /* 定时器倒计时值寄存器 */
+#define LOONGARCH_CSR_TICLR   0x44    /* 定时器中断清除寄存器 */
 #define LOONGARCH_CSR_DMW0    0x180   /* 直接映射窗口 0 控制寄存器 */
 #define LOONGARCH_CSR_DMW1    0x181   /* 直接映射窗口 1 控制寄存器 */
+
+#define CSR_TCFG_EN           (1ULL << 0)
+#define CSR_TCFG_PERIODIC     (1ULL << 1)
+#define CSR_TCFG_VAL_SHIFT    (2)
+#define CSR_TCFG_VAL_MASK     (0xfffffffffffcULL)
+
+/* CSR_ESTAT 中断状态位 */
+#define CSR_ESTAT_IS_MASK     (0x3fffULL)  /* IS[13:0] */
+#define CSR_ESTAT_IS_TI       (1 << 11)    /* 定时器中断 */
+#define CSR_ESTAT_IS_IPI      (1 << 12)    /* 核间中断 */
+#define INT_TI                11
+#define INT_IPI               12
+#define EXCCODE_INT_NUM       14
 
 #define TO_STR_HELPER(x) #x
 #define TO_STR(x) TO_STR_HELPER(x)

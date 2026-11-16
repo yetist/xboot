@@ -9,23 +9,23 @@
 #include <interrupt/interrupt.h>
 #include <clockevent/clockevent.h>
 
-#define LOONGARCH_CSR_TCFG      0x417   /* 定时器配置寄存器 */
-#define LOONGARCH_CSR_TVAL      0x418   /* 定时器倒计时值寄存器 */
-#define LOONGARCH_CSR_TICLR     0x419   /* 定时器中断清除寄存器 */
-
-#define CSR_TCFG_ENABLE         (1ULL << 0)  /* 使能定时器 */
-#define CSR_TCFG_PERIODIC       (1ULL << 1)  /* 周期触发, 0:单次(One-shot)触发 */
-
 struct ce_loongarch_timer_pdata_t {
   char * clk;
   int irq;
 };
 
-static int ce_loongarch_timer_next_event(struct clockevent_t * ce, u64_t evt)
+/*
+ * evt 已经由 clockevent 框架从纳秒换算成定时器 tick (100MHz)。
+ * TCFG 的计数值位于 [47:2]，其数值本身就是 tick 数，不需要再左移。
+ * 使用单次(one-shot)模式，由 clockevent 框架在需要时重新装载。
+ */
+static bool_t ce_loongarch_timer_next_event(struct clockevent_t * ce, u64_t evt)
 {
-  csr_write(LOONGARCH_CSR_TCFG, (CSR_TCFG_ENABLE | CSR_TCFG_PERIODIC | evt <<2 ));
+  u64_t val = evt & CSR_TCFG_VAL_MASK;
 
-  return 0;
+  csr_write(LOONGARCH_CSR_TCFG, (CSR_TCFG_EN | val));
+
+  return TRUE;
 }
 
 static void ce_loongarch_timer_interrupt(void * data)
@@ -72,10 +72,18 @@ static struct device_t * ce_loongarch_timer_probe(struct driver_t * drv, struct 
   ce->next = ce_loongarch_timer_next_event;
   ce->priv = pdata;
 
-  request_irq(pdata->irq, ce_loongarch_timer_interrupt, IRQ_TYPE_NONE, ce);
+  if(!request_irq(pdata->irq, ce_loongarch_timer_interrupt, IRQ_TYPE_NONE, ce))
+  {
+    clk_disable(pdata->clk);
+    free(pdata->clk);
+    free(ce);
+    free(pdata);
+    return NULL;
+  }
 
   if(!(dev = register_clockevent(ce, drv)))
   {
+    free_irq(pdata->irq);
     clk_disable(pdata->clk);
     free(pdata->clk);
     free_device_name(ce->name);

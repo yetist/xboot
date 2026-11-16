@@ -22,6 +22,9 @@
   "cs-loongarch-timer": {
     "clock-name": "clkout100m"
   },
+  "irq-loongarch-cpu": {
+    "name": "cpuic"
+  },
   "uart-ls7a@0x1fe001e0": {
     "clock-name": "clkout50m",
     "txd-gpio": -1,

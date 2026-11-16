@@ -9,8 +9,6 @@
 #include <loong64.h>
 #include <interrupt/interrupt.h>
 
-extern void uart_puts(const char *str);
-
 struct pt_regs_t {
 	unsigned long x[32];
 	unsigned long estat;
@@ -88,7 +86,10 @@ static void show_regs(struct pt_regs_t * regs)
       }
 			break;
 		default:
-        LOG("Exception:          %s\r\n", ecode_names[ecode]);
+        if(ecode < ARRAY_SIZE(ecode_names))
+          LOG("Exception:          %s\r\n", ecode_names[ecode]);
+        else
+          LOG("Exception:          unknown ecode 0x%x\r\n", ecode);
 			break;
   }
   LOG("Exception Status:   %p\r\n", (void*) regs->estat);
@@ -101,16 +102,32 @@ static void show_regs(struct pt_regs_t * regs)
 
 void loong64_handle_exception(struct pt_regs_t * regs)
 {
-	//csr_write(LOONGARCH_CSR_SAVE0, (virtual_addr_t)regs);
-
   uint8_t ecode = (regs->estat & ESTAT_ECOCD_MASK) >> 16;
-  if (ecode != 0) {
-    show_regs(regs);
-  } else {
-    LOG("Interrupt\n");
+
+  /*
+   * Ecode 为 0 表示当前是中断，交给 irqchip 分发；中断返回后
+   * 应该重新执行被打断的指令，因此不能修改 ERA。
+   */
+  if(ecode == 0)
+  {
+    interrupt_handle_exception(regs);
+    return;
   }
 
-  uint64_t era = regs->era;
-  era += 4;
-	csr_write(LOONGARCH_CSR_ERA, era);
+  show_regs(regs);
+
+  /* 未处理的异常：跳过当前指令，避免死循环 */
+  regs->era += 4;
+  csr_write(LOONGARCH_CSR_ERA, regs->era);
 }
+
+/*
+ * 所有设备初始化完成后再打开全局中断，此时 CPUINTC 与定时器
+ * 都已经注册好，不会出现无人处理的中断。
+ */
+static __init void loong64_irq_enable_init(void)
+{
+  local_irq_enable();
+}
+
+late_initcall(loong64_irq_enable_init);

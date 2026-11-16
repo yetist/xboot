@@ -16,7 +16,8 @@ extern "C" {
 #if defined(CONFIG_MAX_SMP_CPUS) && (CONFIG_MAX_SMP_CPUS > 1) && !defined(__SANDBOX__)
 static inline int smp_processor_id(void)
 {
-	return csr_read(LOONGARCH_CSR_CPUID);
+	/* CPUID 高位可能带节点号，取低 10 位作为逻辑核号 */
+	return csr_read(LOONGARCH_CSR_CPUID) & 0x3ff;
 }
 #else
 static inline int smp_processor_id(void)

@@ -6,7 +6,12 @@
  */
 
 #include <xboot.h>
-#define ACPI_REG_BASE    0x100d0000
+
+/* QEMU virt 通过 GED 寄存器实现关机/重启 */
+#define GED_REG_BASE     0x100e001c
+#define GED_RESET_REG    (GED_REG_BASE + 0x02)
+#define GED_POWEROFF     0x34
+#define GED_REBOOT       0x42
 
 static int mach_detect(struct machine_t * mach)
 {
@@ -25,19 +30,16 @@ static void mach_smpboot(struct machine_t * mach, void (*func)(void))
 
 static void mach_shutdown(struct machine_t * mach)
 {
-  virtual_addr_t virt = phys_to_virt(IO_BASE | ACPI_REG_BASE);
+  virtual_addr_t virt = phys_to_virt(IO_BASE | GED_REG_BASE);
 
-  uint32_t v;
-
-  v = read32(virt + 0xc);
-  write32(virt + 0xc, v & 0xffffffff);
-  write32(virt + 0x14, (0x1 << 13 | 0b111 << 10));
+  write8(virt, GED_POWEROFF);
 }
 
 static void mach_reboot(struct machine_t * mach)
 {
-  virtual_addr_t virt = phys_to_virt(IO_BASE | ACPI_REG_BASE);
-  write32(virt + 0x30, 0x1);
+  virtual_addr_t virt = phys_to_virt(IO_BASE | GED_RESET_REG);
+
+  write8(virt, GED_REBOOT);
 }
 
 static void mach_sleep(struct machine_t * mach)

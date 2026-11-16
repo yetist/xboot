@@ -36,15 +36,11 @@ reset:
 
     clear_all_regs
 
-    /* 向CSR_EENTRY寄存器写入高位异常向量总入口地址 */
+    /* 向CSR_EENTRY寄存器写入异常向量总入口地址 */
     la.pcrel $t0, vectors
 #    li.d    $t4, (0x9000ULL << 48)
 #    or      $t0, $t0, $t4
     csrwr   $t0, LOONGARCH_CSR_EENTRY
-
-    /* 开启当前核心的硬件定时器中断硬路由使能（CSR_ECFG 位 11） */
-    li.w    $t0, (1 << 11)
-    csrwr   $t0, LOONGARCH_CSR_ECFG
 
 	/* Initialize stacks */
     la.pcrel  $t1, _stack_start
@@ -111,9 +107,58 @@ _main:
   b _main
 
 /*
- * Exception vectors.
+ * QEMU virt 的从核入口。
+ *
+ * 从核由 QEMU 内置 boot rom 唤醒后跳到 MBUF0 中保存的地址，此时
+ * 仍处于直接地址模式 (PG=0)，需要像主核一样先建立 DMW、打开分页、
+ * 设置异常入口和自己的栈，然后进入 C 代码等待主核派发任务。
  */
-	.align 4
+	.globl _secondary_start
+_secondary_start:
+    li.d    $t0, (0x8000 << 48 | 0x1)
+    csrwr   $t0, LOONGARCH_CSR_DMW0
+    li.d    $t0, (0x11)
+    csrwr   $t0, LOONGARCH_CSR_DMW1
+
+    /* Enable PG */
+    li.w    $t0, 0b10110000
+    csrwr   $t0, LOONGARCH_CSR_CRMD
+    li.w    $t0, 0b0100
+    csrwr   $t0, LOONGARCH_CSR_PRMD
+    li.w    $t0, 0b0001
+    csrwr   $t0, LOONGARCH_CSR_EUEN
+
+    /* 清除 boot rom 留下的核内中断使能 */
+    csrwr   $zero, LOONGARCH_CSR_ECFG
+
+    la.pcrel $t0, vectors
+    csrwr   $t0, LOONGARCH_CSR_EENTRY
+
+    /* 计算当前核心的栈 */
+    la.pcrel  $t1, _stack_start
+    ld.d      $t1, $t1, 0
+    la.pcrel  $t2, _stack_end
+    ld.d      $t2, $t2, 0
+    sub.d     $t0, $t2, $t1
+    csrrd     $t3, LOONGARCH_CSR_CPUID
+    li.w      $t4, CONFIG_MAX_SMP_CPUS
+    div.d     $t0, $t0, $t4
+    mul.d     $t0, $t0, $t3
+    sub.d     $sp, $t2, $t0
+
+    csrrd     $a0, LOONGARCH_CSR_CPUID
+    andi      $a0, $a0, 0xff
+    bl        sys_smp_secondary_startup
+1:
+    b         1b
+
+/*
+ * Exception vectors.
+ *
+ * EENTRY 的低 12 位被硬件忽略，必须按 4KB 对齐，否则写入 EENTRY
+ * 后 CPU 会跳转到该页的页首而不是这里的 vectors 标号。
+ */
+	.balign 4096
 	.globl vectors
 vectors:
   csrwr   $sp, LOONGARCH_CSR_SAVE0    # save orig sp into SAVE0
