@@ -12,7 +12,8 @@ extern "C" {
 
 /*
  * 定义标准的 jmp_buf 缓冲区大小。
- * LoongArch64 规范需要保存 $ra, $sp, $fp 以及 $s0~$s8 总共 12 个核心寄存器，预留 13 个 64 位空间。
+ * 需要保存 $ra, $sp, $fp, $s0~$s8 (12 个), $fs0~$fs7 (8 个) 以及 FCSR，
+ * 共 21 个 64 位空间。
  */
 typedef unsigned long long jmp_buf[21];
 

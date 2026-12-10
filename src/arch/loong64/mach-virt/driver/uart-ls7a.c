@@ -10,6 +10,7 @@
 #include <reset/reset.h>
 #include <gpio/gpio.h>
 #include <uart/uart.h>
+#include <interrupt/interrupt.h>
 
 #define UART_RCV_BUFFER         0
 #define UART_SEND_BUFFER        0
@@ -28,6 +29,8 @@
 #define LSR_TFE                 (1<<5)    // 传输FIFO位空表示位, 1为空
 
 
+#define UART_RX_BUFFER_SIZE     256
+
 struct uart_ls7a_pdata_t {
   virtual_addr_t virt;
 
@@ -41,6 +44,11 @@ struct uart_ls7a_pdata_t {
 	int data;
 	int parity;
 	int stop;
+	int irq;
+
+	u8_t rxbuf[UART_RX_BUFFER_SIZE];
+	volatile u32_t rx_head;
+	volatile u32_t rx_tail;
 };
 
 static bool_t uart_ls7a_set(struct uart_t * uart, int baudrate, int data, int parity, int stop)
@@ -144,17 +152,43 @@ static bool_t uart_ls7a_get(struct uart_t * uart, int * baudrate, int * data, in
   return TRUE;
 }
 
+static void uart_ls7a_interrupt(void * data)
+{
+  struct uart_ls7a_pdata_t * pdat = (struct uart_ls7a_pdata_t *)data;
+
+  while (read8(pdat->virt + UART_LINE_STATUS_REG) & LSR_DR) {
+    u8_t ch = read8(pdat->virt + UART_RCV_BUFFER);
+    u32_t next = (pdat->rx_head + 1) % UART_RX_BUFFER_SIZE;
+
+    if (next != pdat->rx_tail) {
+      pdat->rxbuf[pdat->rx_head] = ch;
+      pdat->rx_head = next;
+    }
+  }
+}
+
 static ssize_t uart_ls7a_read(struct uart_t * uart, u8_t * buf, size_t n)
 {
-  size_t i;
+  size_t i = 0;
+  irq_flags_t flags;
   struct uart_ls7a_pdata_t * pdat = (struct uart_ls7a_pdata_t *)uart->priv;
 
-  for (i = 0; i < n; i++) {
+  local_irq_save(flags);
+
+  while ((i < n) && (pdat->rx_tail != pdat->rx_head)) {
+    buf[i++] = pdat->rxbuf[pdat->rx_tail];
+    pdat->rx_tail = (pdat->rx_tail + 1) % UART_RX_BUFFER_SIZE;
+  }
+
+  /* 没有中断或中断尚未就绪时，仍然从硬件 FIFO 取数据 */
+  while (i < n) {
     if ((read8(pdat->virt + UART_LINE_STATUS_REG) & LSR_DR) == 0) {
       break;
     }
-    buf[i] = read8(pdat->virt + UART_RCV_BUFFER);
+    buf[i++] = read8(pdat->virt + UART_RCV_BUFFER);
   }
+
+  local_irq_restore(flags);
   return i;
 }
 
@@ -203,6 +237,9 @@ static struct device_t * uart_ls7a_probe(struct driver_t * drv, struct dtnode_t 
 	pdat->data = dt_read_int(n, "data-bits", 8);
 	pdat->parity = dt_read_int(n, "parity-bits", 0);
 	pdat->stop = dt_read_int(n, "stop-bits", 1);
+	pdat->irq = dt_read_int(n, "interrupt", -1);
+	pdat->rx_head = 0;
+	pdat->rx_tail = 0;
 
   uart->name = alloc_device_name(dt_read_name(n), dt_read_id(n));
   uart->set = uart_ls7a_set;
@@ -242,6 +279,13 @@ static struct device_t * uart_ls7a_probe(struct driver_t * drv, struct dtnode_t 
     return NULL;
   }
 
+	/* 中断控制器就绪时打开接收中断，否则保持轮询模式 */
+	if((pdat->irq >= 0) &&
+	   request_irq(pdat->irq, uart_ls7a_interrupt, IRQ_TYPE_LEVEL_HIGH, pdat))
+	{
+		write8(pdat->virt + UART_INTR_ENABLE_REG, 0x1);
+	}
+
   return dev;
 }
 
@@ -250,6 +294,11 @@ static void uart_ls7a_remove(struct device_t * dev)
   struct uart_t * uart = (struct uart_t *)dev->priv;
 
   if (uart) {
+    struct uart_ls7a_pdata_t * pdat = (struct uart_ls7a_pdata_t *)uart->priv;
+
+    write8(pdat->virt + UART_INTR_ENABLE_REG, 0x0);
+    if(pdat->irq >= 0)
+      free_irq(pdat->irq);
     unregister_uart(uart);
     free_device_name(uart->name);
     free(uart->priv);

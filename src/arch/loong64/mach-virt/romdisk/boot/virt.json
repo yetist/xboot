@@ -25,6 +25,13 @@
   "irq-loongarch-cpu": {
     "name": "cpuic"
   },
+  "irq-loongson-eiointc": {
+    "name": "eiointc",
+    "parent-irq": 3
+  },
+  "irq-loongson-pch-pic@0x10000000": {
+    "name": "pch-pic"
+  },
   "uart-ls7a@0x1fe001e0": {
     "clock-name": "clkout50m",
     "txd-gpio": -1,
@@ -34,7 +41,8 @@
     "baud-rates": 115200,
     "data-bits": 8,
     "parity-bits": 0,
-    "stop-bits": 1
+    "stop-bits": 1,
+    "interrupt": 290
   },
   "uart-ls7a@0x1fe002e0": {
     "clock-name": "clkout50m",
@@ -45,7 +53,8 @@
     "baud-rates": 115200,
     "data-bits": 8,
     "parity-bits": 0,
-    "stop-bits": 1
+    "stop-bits": 1,
+    "interrupt": 291
   },
   "uart-ls7a@0x1fe003e0": {
     "clock-name": "clkout50m",
@@ -56,7 +65,8 @@
     "baud-rates": 115200,
     "data-bits": 8,
     "parity-bits": 0,
-    "stop-bits": 1
+    "stop-bits": 1,
+    "interrupt": 292
   },
   "uart-ls7a@0x1fe004e0": {
     "clock-name": "clkout50m",
@@ -67,7 +77,8 @@
     "baud-rates": 115200,
     "data-bits": 8,
     "parity-bits": 0,
-    "stop-bits": 1
+    "stop-bits": 1,
+    "interrupt": 293
   },
   "ce-loongarch-timer": {
     "clock-name": "clkout100m",
@@ -77,6 +88,12 @@
   },
   "rtc-ls7a@0x100d0100": {
     "clock-name": "clkout32k"
+  },
+  "fb-ramfb@0x1e020000": {
+    "width": 1024,
+    "height": 768,
+    "physical-width": 271,
+    "physical-height": 203
   },
   "console-uart": {
     "uart-bus": "uart-ls7a.0"

@@ -163,7 +163,7 @@ _secondary_start:
 vectors:
   csrwr   $sp, LOONGARCH_CSR_SAVE0    # save orig sp into SAVE0
   csrrd   $sp, LOONGARCH_CSR_SAVE0    # let sp is orig sp value
-  addi.d  $sp,   $sp, -8 * 36
+  addi.d  $sp,   $sp, -8 * 69
 
   st.d    $zero, $sp, 0 * 8
   st.d    $ra,   $sp, 1 * 8
@@ -210,14 +210,26 @@ vectors:
   st.d    $t2,   $sp, 34 * 8            #
   st.d    $t3,   $sp, 35 * 8            #
 
-  addi.d  $a0,   $sp, 36 * 8            # a0 = orig sp
-  csrwr   $a0,   LOONGARCH_CSR_SAVE0    # save orig sp into SAVE0
+  /* 保存所有浮点寄存器和 FCSR，异常处理函数可能会使用 FPU */
+  .irp fr, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
+    fst.d $f\fr, $sp, (36 + \fr) * 8
+  .endr
+  movfcsr2gr $t0, $fcsr0
+  st.d    $t0,   $sp, 68 * 8
 
   move    $a0,   $sp
   bl      loong64_handle_exception
 
   csrrd   $sp, LOONGARCH_CSR_SAVE0      # get orig sp from SAVE0
-  addi.d  $sp, $sp, -8 * 36
+  addi.d  $sp, $sp, -8 * 69
+
+  /* 恢复浮点寄存器和 FCSR */
+  .irp fr, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
+    fld.d $f\fr, $sp, (36 + \fr) * 8
+  .endr
+  ld.d    $t0, $sp, 68 * 8
+  movgr2fcsr $fcsr0, $t0
+
   ld.d    $ra, $sp, 1 * 8
   ld.d    $tp, $sp, 2 * 8
   ld.d    $a0, $sp, 4 * 8

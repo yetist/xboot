@@ -29,6 +29,10 @@ ENTRY(setjmp)
     fst.d  $fs6, $a0, 0x90
     fst.d  $fs7, $a0, 0x98
 
+    /* 保存浮点控制/状态寄存器，保证长跳转后舍入模式等状态一致 */
+    movfcsr2gr $t0, $fcsr0
+    st.d   $t0, $a0, 0xa0
+
     move $a0, $zero
     jr   $ra
 ENDPROC(setjmp)
@@ -52,14 +56,18 @@ ENTRY(longjmp)
     ld.d $s7, $a0, 0x50
     ld.d $s8, $a0, 0x58
 
-    fld.d $fs0, $sp, 0x60
-    fld.d $fs1, $sp, 0x68
-    fld.d $fs2, $sp, 0x70
-    fld.d $fs3, $sp, 0x78
-    fld.d $fs4, $sp, 0x80
-    fld.d $fs5, $sp, 0x88
-    fld.d $fs6, $sp, 0x90
-    fld.d $fs7, $sp, 0x98
+    fld.d $fs0, $a0, 0x60
+    fld.d $fs1, $a0, 0x68
+    fld.d $fs2, $a0, 0x70
+    fld.d $fs3, $a0, 0x78
+    fld.d $fs4, $a0, 0x80
+    fld.d $fs5, $a0, 0x88
+    fld.d $fs6, $a0, 0x90
+    fld.d $fs7, $a0, 0x98
+
+    /* 恢复浮点控制/状态寄存器 */
+    ld.d  $t0, $a0, 0xa0
+    movgr2fcsr $fcsr0, $t0
 
     /* 将 $a1 中的传回值转存到返回值寄存器 $a0 */
     move $a0, $a1

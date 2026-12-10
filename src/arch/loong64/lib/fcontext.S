@@ -32,7 +32,7 @@
  *  -------------------------------------------------  *
  *  | 0x80| 0x84| 0x88| 0x8c| 0x90| 0x94| 0x98| 0x9c|  *
  *  -------------------------------------------------  *
- *  |    s8     |    ra     |    pc     |   align   |  *
+ *  |    s8     |    ra     |    pc     |    fp     |  *
  *  -------------------------------------------------  *
  */
 
@@ -106,6 +106,9 @@ jump_fcontext:
 	  /* save ra as pc */
     st.d    $ra, $sp, 0x90
 
+    /* $fp 是 callee-saved 寄存器，必须随上下文一起保存 */
+    st.d    $fp, $sp, 0x98
+
 	/* store sp (pointing to context-data) in a2 */
     move    $a2, $sp
 
@@ -133,6 +136,7 @@ jump_fcontext:
     ld.d    $s7, $sp, 0x78
     ld.d    $s8, $sp, 0x80
     ld.d    $ra, $sp, 0x88
+    ld.d    $fp, $sp, 0x98
 
     /* return transfer_t from jump */
     /* pass transfer_t as first arg in context function */
