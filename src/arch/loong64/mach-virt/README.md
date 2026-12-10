@@ -35,3 +35,20 @@ $ qemu-system-loongarch64 -m 512M -smp 4 -M virt -cpu max \
 
 `ramfb` 是可选的；如果不加 `-device ramfb`，framebuffer 驱动会 probe 失败，
 系统仍然可以通过串口正常启动。
+
+## 已验证功能
+
+- 1~4 核 SMP，从核通过 Loongson IPI mailbox 启动
+- CPUINTC、EIOINTC、LS7A PCH PIC 级联中断
+- UART0~3，UART0 控制台使用接收中断和环形缓冲区
+- 100MHz 常量定时器、clocksource/clockevent
+- LS7A RTC 读写
+- GED 关机/重启
+- FPU 上下文、setjmp/longjmp、fcontext 保存恢复
+- ramfb framebuffer 与 xboot UI
+
+## 未覆盖
+
+- PCIe 及其上的 virtio 设备（块设备、网络、输入等）
+- RTC alarm（xboot RTC 框架目前只有读写时间）
+- watchdog、DMA 控制器等 QEMU virt 上没有对应 xboot 框架的设备
