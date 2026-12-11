@@ -7,7 +7,10 @@
 
 #include <xboot.h>
 #include <loong64.h>
+#include <xboot-efi.h>
 #include <framebuffer/framebuffer.h>
+
+extern void * __efi_boot_info;
 
 /*
  * QEMU ramfb: 通过 fw_cfg 的 "etc/ramfb" 文件把一个 guest 物理地址
@@ -221,8 +224,13 @@ static struct device_t * fb_ramfb_probe(struct driver_t * drv, struct dtnode_t *
 	struct framebuffer_t * fb;
 	struct device_t * dev;
 	struct fw_cfg_t f;
+	struct xboot_efi_info * info = (struct xboot_efi_info *)__efi_boot_info;
 	u16_t selector;
 	u32_t size;
+
+	/* UEFI 启动时由 fb-efi 接管固件 framebuffer */
+	if(info && (info->magic == XBOOT_EFI_MAGIC))
+		return NULL;
 
 	pdat = malloc(sizeof(struct fb_ramfb_pdata_t));
 	if(!pdat)

@@ -89,6 +89,10 @@
   "rtc-ls7a@0x100d0100": {
     "clock-name": "clkout32k"
   },
+  "fb-efi": {
+    "physical-width": 211,
+    "physical-height": 159
+  },
   "fb-ramfb@0x1e020000": {
     "width": 1024,
     "height": 768,

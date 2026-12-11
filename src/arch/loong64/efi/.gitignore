@@ -1,0 +1,4 @@
+*.o
+*.so
+*.elf
+BOOTLOONGARCH64.EFI

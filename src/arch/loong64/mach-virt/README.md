@@ -46,9 +46,22 @@ $ qemu-system-loongarch64 -m 512M -smp 4 -M virt -cpu max \
 - GED 关机/重启
 - FPU 上下文、setjmp/longjmp、fcontext 保存恢复
 - ramfb framebuffer 与 xboot UI
+- UEFI 启动 + 固件 GOP framebuffer（`fb-efi`）
 
-## 未覆盖
+## UEFI 启动
 
-- PCIe 及其上的 virtio 设备（块设备、网络、输入等）
-- RTC alarm（xboot RTC 框架目前只有读写时间）
-- watchdog、DMA 控制器等 QEMU virt 上没有对应 xboot 框架的设备
+`src/arch/loong64/efi/` 提供了一个 UEFI stub，可以从 EDK2 固件启动
+xboot，并把固件 GOP 的线性 framebuffer 交给 `fb-efi` 使用。
+
+需要带 LoongArch64 支持的 gnu-efi：
+
+```sh
+make -C src/arch/loong64/efi \
+  GNUEFI=/path/to/gnu-efi
+```
+
+默认使用标准 `efi-app-loongarch64` 路径；binutils 较旧时加
+`GNUEFI_LOCAL=1` 使用 local crt0/lds。
+
+详细步骤和 QEMU EDK2 验证命令见
+[`src/arch/loong64/efi/README.md`](../../efi/README.md)。

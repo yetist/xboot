@@ -9,6 +9,9 @@
 
 .global _start
 _start:
+  /* UEFI stub 通过 a0 传入 GOP 启动信息，先保存到全局变量 */
+  la.pcrel $t0, __efi_boot_info
+  st.d     $a0, $t0, 0
   b reset
 
 /*
@@ -282,3 +285,9 @@ _stack_start:
 	.dword __stack_start
 _stack_end:
 	.dword __stack_end
+
+.section .data
+.align 3
+.globl __efi_boot_info
+__efi_boot_info:
+	.dword 0
